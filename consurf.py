@@ -3868,6 +3868,7 @@ def replace_TmpFactor_Consurf_Scores_PDB(atom_grades, query_chain, pdb_file, pre
     vars['zip_list'].append(pdb_with_scores)
     if vars['insufficient_data']:
         
+        vars['zip_list'].append(pdb_with_grades_isd)
         show_py3dmol(pdb_with_grades_isd, "pdb")
         print_instructions(pdb_with_grades, "PDB", pdb_with_grades_isd)
     
