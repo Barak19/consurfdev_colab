@@ -1809,11 +1809,8 @@ class pdbParser:
         conversion_table = {"ALA" : "A", "ARG" : "R", "ASN" : "N", "ASP" : "D", "CYS" : "C", "GLN" : "Q", "GLU" : "E", "GLY" : "G", "HIS" : "H", "ILE" : "I", "LEU" : "L", "LYS" : "K", "MET" : "M", "PHE" : "F", "PRO" : "P", "SER" : "S", "THR" : "T", "TRP" : "W", "TYR" : "Y", "VAL" : "V", "A" : "A", "T" : "T", "C" : "C", "G" : "G", "U" : "U", "I" : "I", "DA" : "A", "DT" : "T", "DC" : "C", "DG" : "G", "DU" : "U", "DI" : "I", "5CM" : "C", "N" : "N"}
         modified_residues = {"MSE" : "MET", "MLY" : "LYS", "HYP" : "PRO", "CME" : "CYS", "CGU" : "GLU", "SEP" : "SER", "KCX" : "LYS", "MLE" : "LEU", "TPO" : "THR", "CSO" : "CYS", "PTR" : "TYR", "DLE" : "LEU", "LLP" : "LYS", "DVA" : "VAL", "TYS" : "TYR", "AIB" : "ALA", "OCS" : "CYS", "NLE" : "LEU", "MVA" : "VAL", "SEC" : "CYS", "PYL" : "LYS"}
         localMODRES = {}
-        FIRST = [] # first residue in chain
-        fas_pos = 0
-        chain = "" # current chain
         ENDS = [] # end of chain reached and remaining HETATM should be skipped
-        last_residue_number = ""
+        last_pos = ""
 
         if DNA_AA == "Nuc":
 
@@ -1827,14 +1824,6 @@ class pdbParser:
         try:
 
             PDBFILE = open(file, 'r')
-
-        except:
-
-            return 0
-
-        try:
-
-            MODRES_FILE = open(file + ".MODRES", 'w')
 
         except:
 
@@ -1863,7 +1852,7 @@ class pdbParser:
                 if not MODRES in localMODRES:
 
                     localMODRES[MODRES] = RES
-                    MODRES_FILE.write(MODRES + "\t" + RES + "\n")
+                    #MODRES_FILE.write(MODRES + "\t" + RES + "\n")
 
                 elif localMODRES[MODRES] != RES:
 
@@ -1872,7 +1861,7 @@ class pdbParser:
             line = PDBFILE.readline()
 
 
-        MODRES_FILE.close()
+        #MODRES_FILE.close()
         PDBFILE.close()
         
         # reopen file to read all the file
@@ -1956,7 +1945,11 @@ class pdbParser:
                 # extract atom data
                 res = line[17:20].strip() # for DNA files there is only one or two letter code
                 chain = line[21:22]
-                pos = line[22:27].strip()
+                pos = line[22:26].strip()
+                insert = line[26:27].strip()
+                if insert != "":
+                    
+                    pos = pos + "_" + insert
 
                 if chain == " ":
 
@@ -1985,11 +1978,11 @@ class pdbParser:
                     oneLetter = UnknownChar
                   
                 # check if we reached a new residue
-                if not chain in FIRST:
+                if not chain in self.ATOM_withoutX:
                     
-                    FIRST.append(chain)
                     last_pos = pos
                     self.ATOM_withoutX[chain] = oneLetter
+                    self.positions[chain] = []
                     
                 elif pos != last_pos:
                     
@@ -2000,27 +1993,30 @@ class pdbParser:
 
                     line = PDBFILE.readline()
                     continue 
-                     
-                # if the chain is not the query we only extract the sequence 
-                if query_chain != chain:
-                         
-                    line = PDBFILE.readline()
-                    continue 
-                  
-                self.num_known_atoms += 1
                 
                 # writing atom position file
-                fas_pos += 1
                 res_details = "%s:%s:%s" %(res, pos, chain)
-                self.positions[fas_pos] = res_details
-                if len(res_details) > self.max_res_details:
-                    
-                    self.max_res_details = len(res_details)
+
+                self.positions[chain].append(res_details)
+
                     
                 #CORR.write("%s\t%d\t%s\n" %(res, fas_pos, pos))
                         
                 #residue_number = int(line[22:26].strip())
                         
+                
+                # if the chain is not the query we only extract the sequence 
+                if query_chain != chain:
+                         
+                    line = PDBFILE.readline()
+                    continue 
+                
+                if len(res_details) > self.max_res_details:
+                    
+                    self.max_res_details = len(res_details)
+                    
+                self.num_known_atoms += 1
+                
                 # check type 
                 if self.type == "":
 
@@ -2031,28 +2027,18 @@ class pdbParser:
                     else:
 
                         self.type = "AA"
-                """    
-                if FIRST[chain]:
-                    
-                    FIRST[chain] = False
 
-                elif last_residue_number < residue_number:
-                    
-                    while residue_number != last_residue_number + 1: # For Disorder regions
-                    
-                        self.ATOM += UnknownChar
-                        last_residue_number += 1
-                              
-                self.ATOM += oneLetter
-                last_residue_number = residue_number
-                """
             elif re.search(r'^HETATM', line):
 
                 # extract hetatm data
                 res = line[17:20].strip() # for DNA files there is only one or two letter code
                 chain = line[21:22]
-                pos = line[22:27].strip()
-
+                pos = line[22:26].strip()
+                insert = line[26:27].strip()
+                if insert != "":
+                    
+                    pos = pos + "_" + insert
+                    
                 if chain == " ":
 
                     chain = "NONE"
@@ -2085,11 +2071,11 @@ class pdbParser:
                     oneLetter = UnknownChar
                   
                 # check if we reached a new residue
-                if not chain in FIRST:
+                if not chain in self.ATOM_withoutX:
                     
-                    FIRST.append(chain)
                     last_pos = pos
                     self.ATOM_withoutX[chain] = oneLetter
+                    self.positions[chain] = []
                     
                 elif pos != last_pos:
                     
@@ -2101,40 +2087,23 @@ class pdbParser:
                     line = PDBFILE.readline()
                     continue                      
                 
+                # writing atom position file
+                res_details = "%s:%s:%s" %(res, pos, chain)                
+                
+                self.positions[chain].append(res_details)
+                    
                 # if the chain is not the query we only extract the sequence 
                 if query_chain != chain:
-                         
+                             
                     line = PDBFILE.readline()
                     continue 
                 
-                self.num_known_atoms += 1
-                
-                # writing atom position file
-                fas_pos += 1
-                res_details = "%s:%s:%s" %(res, pos, chain)
-                self.positions[fas_pos] = res_details
                 if len(res_details) > self.max_res_details:
                     
                     self.max_res_details = len(res_details)
                     
-                """                        
-                residue_number = int(line[22:26].strip())
-                
-                if FIRST[chain]:
+                self.num_known_atoms += 1
                     
-                    last_residue_number = residue_number
-                    FIRST[chain] = False
-
-                elif last_residue_number < residue_number:
-                    
-                    while residue_number != last_residue_number + 1: # For Disorder regions
-                    
-                        self.ATOM += UnknownChar
-                        last_residue_number += 1
-                              
-                self.ATOM += oneLetter
-                last_residue_number = residue_number   
-                """
             elif re.search(r'^TER', line):
                 
                 if not chain in ENDS:
@@ -2188,6 +2157,7 @@ class pdbParser:
 
 
 
+
 class cifParser:
 
     def __init__(self):
@@ -2223,11 +2193,10 @@ class cifParser:
         local_modres = {}
         #SEQRES_string_found = False
         in_fasta = False
-        fas_pos = 0
-        last_pos = 0
+        last_pos = ""
         current_chain = ""
         hetatm_withoutX = "" # X is not added to fill the breaks in the sequence
-        hetatm_pos = {} # the positions of the residues in the HETATM
+        hetatm_pos = [] # the positions of the residues in the HETATM
         hetatm_max_res_details = 0 # maximum length of the details of the residues in the HETATM
         
         if DNA_AA == "Nuc":
@@ -2492,7 +2461,6 @@ class cifParser:
 		
             auth_asym_id_column = label_asym_id_column
 			
-        FIRST = []
         while line.strip() != "":
 
             words = line.split()
@@ -2516,12 +2484,14 @@ class cifParser:
                 if chain == current_chain:
                     
                     self.ATOM_withoutX[chain] += hetatm_withoutX
-
+                    self.positions[chain].extend(hetatm_pos)
+                        
                 else:
                     
                     current_chain = chain
                     
                 hetatm_withoutX = ""
+                hetatm_pos = []
                     
                 # convert residue to one letter
                 if chain in local_modres and res in local_modres[chain] and local_modres[chain][res] in conversion_table:
@@ -2537,59 +2507,41 @@ class cifParser:
                     oneLetter = UnknownChar
                   
                 # check if we reached a new residue
-                if not chain in FIRST:
+                if not chain in self.ATOM_withoutX:
                     
-                    FIRST.append(chain)
                     last_pos = pos
                     self.ATOM_withoutX[chain] = oneLetter
+                    self.positions[chain] = []
                     
                 elif pos != last_pos:
                     
+                    last_pos = pos
                     self.ATOM_withoutX[chain] += oneLetter
 
                 else:
 
                     line = CIF.readline()
                     continue 
-                     
+                
+                res_details = "%s:%s:%s" %(res, pos, chain)
+                self.positions[chain].append(res_details)
+                
+                
                 # if the chain is not the query we only extract the sequence 
                 if query_chain != chain:
                          
                     #hetatm = ""
                     line = CIF.readline()
                     continue 
-                """ 
-                else:
-                    
-                    self.ATOM += hetatm
-                    hetatm = ""
-                """  
-                    
-
-                # writing atom position file
                 
-                self.positions.update(hetatm_pos)
                 if hetatm_max_res_details > self.max_res_details:
                     
                     self.max_res_details = hetatm_max_res_details
                     
-                hetatm_pos = {}
-                hetatm_max_res_details = 0
-                
-                #CORR.write(hetatm_pos)
-                #hetatm_pos = ""
-
-                
-                fas_pos += 1
-                
-                res_details = "%s:%s:%s" %(res, pos, chain)
-                self.positions[fas_pos] = res_details
                 if len(res_details) > self.max_res_details:
                     
                     self.max_res_details = len(res_details)
-                    
-                #CORR.write("%s\t%d\t%s\n" %(res, fas_pos, pos))
-                                                
+                                                                    
                 # check type 
                 if self.type == "":
 
@@ -2600,21 +2552,6 @@ class cifParser:
                     elif len(res) == 3:
 
                         self.type = "AA"
-                """           
-                if FIRST[chain]:
-                    
-                    FIRST[chain] = False
-
-                elif last_pos < pos:
-                    
-                    while pos != last_pos + 1: # For Disorder regions
-                    
-                        self.ATOM += UnknownChar
-                        last_pos += 1
-                            
-                self.ATOM += oneLetter
-                """
-                last_pos = pos
                 
             elif words[0] == "HETATM" and words[1].isnumeric():
                 
@@ -2630,8 +2567,8 @@ class cifParser:
                     
                 res = words[auth_comp_id_column]
                 chain = words[auth_asym_id_column]
-
-                    
+                current_chain = chain
+                
                 # convert residue to one letter
                 if chain in local_modres and res in local_modres[chain] and local_modres[chain][res] in conversion_table:
                     
@@ -2646,15 +2583,16 @@ class cifParser:
                     oneLetter = UnknownChar
                   
                 # check if we reached a new residue
-                if not chain in FIRST:
+                if not chain in self.ATOM_withoutX:
                     
-                    FIRST.append(chain)
                     last_pos = pos
                     self.ATOM_withoutX[chain] = ""
+                    self.positions[chain] = []
                     hetatm_withoutX = oneLetter
                     
                 elif pos != last_pos:
                     
+                    last_pos = pos
                     hetatm_withoutX += oneLetter
 
                 else:
@@ -2662,23 +2600,19 @@ class cifParser:
                     line = CIF.readline()
                     continue 
                      
+                res_details = "%s:%s:%s" %(res, pos, chain)
+                hetatm_pos.append(res_details)
+                
                 # if the chain is not the query we only extract the sequence 
                 if query_chain != chain:
                          
                     line = CIF.readline()
                     continue 
                 
-                # writing atom position file
-                fas_pos += 1
-                
-                res_details = "%s:%s:%s" %(res, pos, chain)
-                hetatm_pos[fas_pos] = res_details
                 if len(res_details) > hetatm_max_res_details:
                     
                     hetatm_max_res_details = len(res_details)
-                    
-                #hetatm_pos += "%s\t%d\t%s\n" %(res, fas_pos, pos)
-                                                
+                                                                    
                 # check type 
                 if self.type == "":
 
@@ -2689,21 +2623,6 @@ class cifParser:
                     elif len(res) == 3:
 
                         self.type = "AA"
-                """            
-                if FIRST[chain]:
-                    
-                    FIRST[chain] = False
-
-                elif last_pos < pos:
-                    
-                    while pos != last_pos + 1: # For Disorder regions
-                    
-                        hetatm += UnknownChar
-                        last_pos += 1
-                            
-                hetatm += oneLetter
-                """
-                last_pos = pos    
                 
             line = CIF.readline()
 
@@ -2764,6 +2683,8 @@ class cifParser:
     def auth_found(self):
 
         return self.found_auth_seq_id_column, self.found_auth_comp_id_column, self.found_auth_asym_id_column
+
+
 
 
     
@@ -3496,6 +3417,64 @@ def read_ConSurf_gradesPE(gradesPE_file, gradesPE_hash_ref, gradesPE_ISD_hash_re
 
     return(insufficient)
 
+def add_remark_cif(query_chain):
+    
+    remark = """#=========================================================================                                                                                               
+#  This file has been modified by ConSurf. 
+#  Publications: https://pubmed.ncbi.nlm.nih.gov/?term=consurf
+#  https://consurf.tau.ac.il    https://consurfdb.tau.ac.il 
+#  https://colab.research.google.com/drive/1PhDXX7k12oUsV6T_xkXC3Rm9R99e7tHz
+#       
+#   Date job processed: %s
+#        
+#  B-factor/temperature values have been replaced by conservation grades
+#  1 (variable) to 9 (conserved), or 10 when the MSA had insufficient
+#  data for a reliable grade.
+#                                                                                                  
+#  Chain %s was processed
+""" %(vars['date'], query_chain)
+
+    if vars['running_mode'] == "_mode_pdb_no_msa" or vars['running_mode'] == "_mode_no_pdb_no_msa":
+        
+        remark += """#  E value: %s
+#  Maximum sequence identity: %s%%
+#  Minimum sequence identity: %s%%
+#  Unique sequences found: %s
+#  Sequences used in MSA: %s
+#  MSA Algorithm: %s
+""" %(form['E_VALUE'], form['MIN_IDENTITY'], vars['hit_redundancy'], vars['unique_seqs'], vars['final_number_of_homologoues'], form['MSAprogram'])
+
+        if form['best_uniform_sequences'] == "best":
+            
+            remark += "#  MSA sequences closest to the query were chosen\n"
+            
+        else:
+            
+            remark += "#  MSA sequences were Sampled across all unique sequences found\n"
+            
+    if form['ALGORITHM'] == "Bayes":
+        
+        remark += "#  Rate4site Algorithm: Bayesian\n"
+        
+    else:
+        
+        remark += "#  Rate4site Algorithm: Maximum likelihood\n"
+        
+    if form['SUB_MATRIX'] == "JC_Nuc":
+        
+        substitution_model = "JC"
+        
+    else:
+        
+        substitution_model = form['SUB_MATRIX']
+        
+    remark += """#  Substitution model: %s
+#  MSA Average Pairwise Distance (APD): %.2f
+#=========================================================================                                                                                                   
+""" %(substitution_model, float(vars['Average pairwise distance']))
+            
+    return remark
+
 
 def replace_TmpFactor_Consurf_Scores_CIF(atom_grades, query_chain, pdb_file, prefix):
 
@@ -3541,6 +3520,14 @@ def replace_TmpFactor_Consurf_Scores_CIF(atom_grades, query_chain, pdb_file, pre
 
             exit_on_error('sys_error', "could not open the file '" + pdb_with_grades_isd + "' for writing.\n")
 
+
+    remark = add_remark_cif(query_chain)
+    GRADES.write(remark)
+    SCORES.write(remark)
+    if vars['insufficient_data']:
+        
+        GRADES_ISD.write(remark)
+
     line = PDB.readline()
     while line != "":
 
@@ -3560,11 +3547,11 @@ def replace_TmpFactor_Consurf_Scores_CIF(atom_grades, query_chain, pdb_file, pre
             score = "0"
             grade_isd = "0"
 
-            if residue_number in atom_grades and chain == query_chain:
+            if chain in atom_grades and residue_number in atom_grades[chain]:
 
                 # getting the grade
                 
-                [grade, isd, score] = atom_grades[residue_number]
+                [grade, isd, score] = atom_grades[chain][residue_number]
 
                 if vars['insufficient_data']:
 
@@ -3630,48 +3617,48 @@ def replace_TmpFactor_Consurf_Scores_CIF(atom_grades, query_chain, pdb_file, pre
         print_instructions(pdb_with_grades, "CIF")
 
 
-def add_remark():
+def add_remark(query_chain):
     
-    remark = """REMARK 998                                                                          
-REMARK 998   This file has been modified by ConSurf. 
-REMARK 998   Publications: https://pubmed.ncbi.nlm.nih.gov/?term=consurf
-REMARK 998   https://consurf.tau.ac.il    https://consurfdb.tau.ac.il 
-REMARK 998   https://colab.research.google.com/drive/1PhDXX7k12oUsV6T_xkXC3Rm9R99e7tHz
+    remark = """REMARK 998                                                                                               
+REMARK 998  This file has been modified by ConSurf. 
+REMARK 998  Publications: https://pubmed.ncbi.nlm.nih.gov/?term=consurf
+REMARK 998  https://consurf.tau.ac.il    https://consurfdb.tau.ac.il 
+REMARK 998  https://colab.research.google.com/drive/1PhDXX7k12oUsV6T_xkXC3Rm9R99e7tHz
 REMARK 998       
 REMARK 998   Date job processed: %s
-REMARK 998                                                                  
-REMARK 998   B-factor/temperature values have been replaced by conservation grades
-REMARK 998   1.0 (variable) to 9.0 (conserved), or 10.0 when the MSA had insufficient
-REMARK 998   data for a reliable grade.
-REMARK 998                                                                                      
-REMARK 998   Chain %s was processed
-""" %(vars['date'], form['PDB_chain'])
+REMARK 998        
+REMARK 998  B-factor/temperature values have been replaced by conservation grades
+REMARK 998  1 (variable) to 9 (conserved), or 10 when the MSA had insufficient
+REMARK 998  data for a reliable grade.
+REMARK 998                                                                                                  
+REMARK 998  Chain %s was processed
+""" %(vars['date'], query_chain)
 
     if vars['running_mode'] == "_mode_pdb_no_msa" or vars['running_mode'] == "_mode_no_pdb_no_msa":
         
-        remark += """REMARK 998   %s E value: %s
-REMARK 998   Maximum sequence identity: %s%%
-REMARK 998   Minimum sequence identity: %s%%
-REMARK 998   Unique sequences found: %s
-REMARK 998   Sequences used in MSA: %s
-REMARK 998   MSA Algorithm: %s
+        remark += """REMARK 998  %s E value: %s
+REMARK 998  Maximum sequence identity: %s%%
+REMARK 998  Minimum sequence identity: %s%%
+REMARK 998  Unique sequences found: %s
+REMARK 998  Sequences used in MSA: %s
+REMARK 998  MSA Algorithm: %s
 """ %(form['Homolog_search_algorithm'], form['E_VALUE'], form['MIN_IDENTITY'], vars['hit_redundancy'], vars['unique_seqs'], vars['final_number_of_homologoues'], form['MSAprogram'])
 
         if form['best_uniform_sequences'] == "best":
             
-            remark += "REMARK 998   MSA sequences closest to the query were chosen\n"
+            remark += "REMARK 998  MSA sequences closest to the query were chosen\n"
             
         else:
             
-            remark += "REMARK 998   MSA sequences were Sampled across all unique sequences found\n"
+            remark += "REMARK 998  MSA sequences were Sampled across all unique sequences found\n"
             
     if form['ALGORITHM'] == "Bayes":
         
-        remark += "REMARK 998   Rate4site Algorithm: Bayesian\n"
+        remark += "REMARK 998  Rate4site Algorithm: Bayesian\n"
         
     else:
         
-        remark += "REMARK 998   Rate4site Algorithm: Maximum likelihood\n"
+        remark += "REMARK 998  Rate4site Algorithm: Maximum likelihood\n"
         
     if form['SUB_MATRIX'] == "JC_Nuc":
         
@@ -3681,9 +3668,9 @@ REMARK 998   MSA Algorithm: %s
         
         substitution_model = form['SUB_MATRIX']
         
-    remark += """REMARK 998   Substitution model: %s
-REMARK 998   MSA Average Pairwise Distance (APD): %.2f
-REMARK 998                                                                                
+    remark += """REMARK 998  Substitution model: %s
+REMARK 998  MSA Average Pairwise Distance (APD): %.2f
+REMARK 998                                                                                                     
 """ %(substitution_model, float(vars['Average pairwise distance']))
             
     return remark
@@ -3747,7 +3734,7 @@ def replace_TmpFactor_Consurf_Scores_PDB(atom_grades, query_chain, pdb_file, pre
 
             if not remark_added:
                         
-                remark = add_remark()
+                remark = add_remark(query_chain)
                 GRADES.write(remark)
                 SCORES.write(remark)
                 if vars['insufficient_data']:
@@ -3761,10 +3748,15 @@ def replace_TmpFactor_Consurf_Scores_PDB(atom_grades, query_chain, pdb_file, pre
 			
                 chain = "NONE"
 				
-            residue = (line[22:27]).strip()
-            if residue in atom_grades and chain == query_chain:
+            pos = (line[22:26]).strip()
+            insert = (line[26:27]).strip()
+            if insert != "":
+                
+                pos = pos + "_" + insert
+                
+            if chain in atom_grades and pos in atom_grades[chain]:
   
-                [grade, isd, score] = atom_grades[residue]
+                [grade, isd, score] = atom_grades[chain][pos]
                 while len(score) < 6:
 
                     score = " " + score
@@ -3804,7 +3796,7 @@ def replace_TmpFactor_Consurf_Scores_PDB(atom_grades, query_chain, pdb_file, pre
                 
                 if line.startswith("REMARK 999"):
 
-                    remark = add_remark()
+                    remark = add_remark(query_chain)
                     GRADES.write(remark)
                     SCORES.write(remark)
                     if vars['insufficient_data']:
@@ -3819,7 +3811,7 @@ def replace_TmpFactor_Consurf_Scores_PDB(atom_grades, query_chain, pdb_file, pre
                     
                 elif remark_found:
                                                 
-                    remark = add_remark()
+                    remark = add_remark(query_chain)
                     GRADES.write(remark)
                     SCORES.write(remark)
                     if vars['insufficient_data']:
@@ -3851,7 +3843,7 @@ def replace_TmpFactor_Consurf_Scores_PDB(atom_grades, query_chain, pdb_file, pre
                     
                         if line.startswith(field):
                             
-                            remark = add_remark()
+                            remark = add_remark(query_chain)
                             GRADES.write(remark)
                             SCORES.write(remark)
                             if vars['insufficient_data']:
@@ -4415,8 +4407,7 @@ def create_part_of_pipe_new(pipe_file, unique_seqs, db, seq3d_grades_isd, seq3d_
     PIPE.close()
 
 
-
-def create_gradesPE(gradesPE, ref_match = "", pdb_file = "", chain = "", prefix = "", pdb_object = "", identical_chains = "", pdb_cif = "", atom_grades = ""):
+def create_gradesPE(gradesPE, ref_match = {}, pdb_file = "", query_chain = "", pdb_object = "", identical_chains = "", pdb_cif = "", atom_grades = ""):
 
 
     # printing the the ConSurf gradesPE file
@@ -4510,7 +4501,7 @@ def create_gradesPE(gradesPE, ref_match = "", pdb_file = "", chain = "", prefix 
 		
     PE.write("POS\tSEQ\t")
 	
-    if ref_match != "":
+    if len(ref_match) > 0:
 
         # consurf. in conseq there is no atom because there is no model
         max_res_details = pdb_object.get_max_res_details()
@@ -4542,7 +4533,7 @@ def create_gradesPE(gradesPE, ref_match = "", pdb_file = "", chain = "", prefix 
         num_spaces -= 1
 		
     PE.write("MSA DATA\tRESIDUE VARIETY\n\n")
-				
+			
     seq_index = 0 # the index of the position in the query sequence (the rate4site output doesn't contain unknown chars)		
     for elem in vars['gradesPE_Output']:
 
@@ -4557,10 +4548,10 @@ def create_gradesPE(gradesPE, ref_match = "", pdb_file = "", chain = "", prefix 
         PE.write("%d\t" %pos)
         PE.write("  %s\t" %elem['SEQ'])
 		
-        if ref_match != "":
+        for chain in ref_match:
 
             # consurf, in conseq there is no atom because there is no model
-            atom_3L = ref_match[pos]
+            atom_3L = ref_match[chain][pos]
             num_spaces = atom_column_size - len(atom_3L) # number of spaces to add
             while num_spaces > 0:
 
@@ -4573,8 +4564,12 @@ def create_gradesPE(gradesPE, ref_match = "", pdb_file = "", chain = "", prefix 
             if atom_3L != '-':
 			
                 residue_number = atom_3L.split(':')[1]
-                atom_grades[residue_number] = [str(elem['COLOR']), elem['ISD'], "%6.3f" %elem['GRADE']]
-
+                if not chain in atom_grades:
+                    
+                    atom_grades[chain] = {}
+                    
+                atom_grades[chain][residue_number] = [str(elem['COLOR']), elem['ISD'], "%6.3f" %elem['GRADE']]
+ 
         PE.write("%6.3f\t" %elem['GRADE'])
         if elem['ISD'] == 1:
 
@@ -4695,17 +4690,7 @@ def create_gradesPE(gradesPE, ref_match = "", pdb_file = "", chain = "", prefix 
 
         exit_on_error('sys_error', "create_gradesPE : there is no data in the returned values seq3d_grades_isd or seq3d_grades from the routine")
 
-    """
-    # This will create the pipe file for FGiJ
-    pipeFile = prefix + "_consurf_firstglance.pdb"
-    pipeFile_CBS = prefix + "_consurf_firstglance_CBS.pdb" # pipe for color blind friendly
-    create_pipe_file(pipeFile, pipeFile_CBS, seq3d_grades, seq3d_grades_isd, isd_residue_color, no_isd_residue_color, pdb_file, chain, (prefix).upper(), identical_chains, pdb_object)
-
-    # create RasMol files
-    create_rasmol(prefix, chain, no_isd_residue_color, isd_residue_color)
-    """
-    
-def match_pdb_to_seq(ref_fas2pdb, query_seq, pdbseq, pdb_object):
+def match_pdb_to_seq(ref_fas2pdb, chain, query_seq, pdbseq, pdb_object):
 
     # matches the position in the seqres/msa sequence to the position in the pdb
 
@@ -4720,64 +4705,22 @@ def match_pdb_to_seq(ref_fas2pdb, query_seq, pdbseq, pdb_object):
 
     # creating the hash that matches the position in the ATOM fasta to its position
     # in the pdb file and also the fasta ATOM position to the correct residue
-    match_ATOM = pdb_object.get_positions()
-    """
-    # creating the hash that matches the position in the ATOM fasta to its position
-    # in the pdb file and also the fasta ATOM position to the correct residue
-    try:
-
-        MATCH = open(atom_position, 'r')
-
-    except:
-
-        exit_on_error('sys_error', "match_pdb_to_seq : Could not open the file " + atom_position + " for reading.")
-
-    max_res_details = 0 # longest residue details string. Dictates the size of the ATOM column in the results summary page 
-    match_ATOM = {}
-    line = MATCH.readline()
-    while line != "":
-
-        words = line.split()
-        if len(words) == 3:
-
-            res_details = words[0] + ":" + words[2] + ":" + chain
-            match_ATOM[int(words[1])] = res_details
-            if res_details > max_res_details:
-			
-                max_res_details = res_details
-
-        line = MATCH.readline()
-
-    MATCH.close()
-
-    length_of_atoms = 0
-    for char in pdbseq:
-
-        if char != '-' and char != UnKnownChar:
-
-            length_of_atoms += 1
-
-    length_of_seqres = 0
-    for char in query_seq:
-
-        if char != '-' and char != UnKnownChar:
-
-            length_of_seqres += 1
-    """
-	
+    match_ATOM = pdb_object.get_positions()[chain]
+    ref_fas2pdb[chain] = {}
+    
     query_pos = 1
-    pdb_pos = 1
+    pdb_pos = 0
     for pos in range(len(query_seq)):
         
         if query_seq[pos] != '-' and query_seq[pos] != UnKnownChar:
             
-            if pdbseq[pos] == '-' or pdb_pos not in match_ATOM: 
+            if pdbseq[pos] == '-' or pdb_pos >= len(match_ATOM): 
 
-                ref_fas2pdb[query_pos] = '-'
+                ref_fas2pdb[chain][query_pos] = '-'
 
             else:
 
-                ref_fas2pdb[query_pos] = match_ATOM[pdb_pos]
+                ref_fas2pdb[chain][query_pos] = match_ATOM[pdb_pos]
                 pdb_pos += 1
                 
             query_pos += 1
@@ -4785,12 +4728,9 @@ def match_pdb_to_seq(ref_fas2pdb, query_seq, pdbseq, pdb_object):
         elif pdbseq[pos] != '-':
                
             pdb_pos += 1
-            
-    #return length_of_seqres, length_of_atoms, max_res_details
-	
 
 
-def find_pdb_position(ref_fas2pdb, pdb_object):
+def find_pdb_position(ref_fas2pdb, pdb_object, chain):
 
     # finds the position of the the sequence in the pdb
 
@@ -4805,20 +4745,23 @@ def find_pdb_position(ref_fas2pdb, pdb_object):
 
         UnKnownChar = "N"
 	
-    match_ATOM = pdb_object.get_positions()
+    match_ATOM = pdb_object.get_positions()[chain]
     # rate4site deletes the unknown chars
     rate4site_pos = 1
-    pdb_pos = 1
+    pdb_pos = 0
     for char in vars['ATOM_without_X_seq']:
         
         if char != UnKnownChar:
 
-            ref_fas2pdb[rate4site_pos] = match_ATOM[pdb_pos]                
+            if not chain in ref_fas2pdb:
+                
+                ref_fas2pdb[chain] = {}
+                
+            ref_fas2pdb[chain][rate4site_pos] = match_ATOM[pdb_pos]                
             rate4site_pos += 1
                            
         pdb_pos += 1
-            
-
+           
 
 def assign_colors_according_to_r4s_layers():
 
@@ -5960,25 +5903,46 @@ def conseq_create_output():
     create_pdf()
     no_model_view()
 
+def match_query_identical_chains(r4s2pdb, pdb_object, query_seq, query_chain, file_name):
+
+    for chain, seq in pdb_object.get_ATOM_withoutX().items():
+        
+        if chain == query_chain:
+            
+            continue
+        
+        chain_length = len(seq)
+        OrgChain_length = len(query_seq)
+
+        # if length not similar, skip
+        if min(OrgChain_length, chain_length)/max(OrgChain_length, chain_length) <= 0.9:
+
+            continue
+        
+        [query_seq_with_gaps, seq_with_gaps, score] = pairwise_alignment(query_seq, seq, file_name + "_" + query_chain + "_" + chain + ".aln")
+        if score > 95:
+            
+            match_pdb_to_seq(r4s2pdb, chain, query_seq_with_gaps, seq_with_gaps, pdb_object)
 
 def consurf_create_output():
 
-																																																								
     r4s2pdb = {} # key: poistion in SEQRES/MSA, value: residue name with position in atom (i.e: ALA:22:A)
 
     if vars['running_mode'] == "_mode_pdb_msa" or vars['running_mode'] == "_mode_pdb_msa_tree" or vars['SEQRES_seq'] != "":
 
-        match_pdb_to_seq(r4s2pdb, vars['seqres_or_msa_seq_with_gaps'], vars['ATOM_seq_with_gaps'], vars['pdb_object'])
+        match_pdb_to_seq(r4s2pdb, form['PDB_chain'], vars['seqres_or_msa_seq_with_gaps'], vars['ATOM_seq_with_gaps'], vars['pdb_object'])
 
     else: # no seqres and no msa
 
-        find_pdb_position(r4s2pdb, vars['pdb_object']) 
+        find_pdb_position(r4s2pdb, vars['pdb_object'], form['PDB_chain']) 
 							
 
-    identical_chains = find_identical_chains_in_PDB_file(vars['pdb_object'], form['PDB_chain'])
+    match_query_identical_chains(r4s2pdb, vars['pdb_object'], vars['protein_seq_string'], form['PDB_chain'], vars['Used_PDB_Name'])
+
+    identical_chains = r4s2pdb.keys()
 
     atom_grades = {}
-    create_gradesPE(vars['gradesPE'], r4s2pdb, vars['pdb_file_name'], form['PDB_chain'], vars['Used_PDB_Name'], vars['pdb_object'], identical_chains, vars['cif_or_pdb'], atom_grades)
+    create_gradesPE(vars['gradesPE'], r4s2pdb, vars['pdb_file_name'], form['PDB_chain'], vars['pdb_object'], identical_chains, vars['cif_or_pdb'], atom_grades)
     replace_TmpFactor_Consurf_Scores(atom_grades, form['PDB_chain'], vars['pdb_file_name'], vars['Used_PDB_Name']) # Create ATOMS section and replace the TempFactor Column with the ConSurf Grades (will create also isd file if relevant)
 
     create_pdf()
